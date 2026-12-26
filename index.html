@@ -2223,6 +2223,35 @@
       border-top: 1px solid rgba(212, 185, 149, 0.22);
     }
 
+
+    .hero-addr-line {
+      display: inline-block;
+      white-space: nowrap;
+      font-size: 0.78em;
+      margin-top: 6px;
+    }
+
+    @media (max-width: 640px) {
+      .brand-text strong {
+        font-size: 18px;
+      }
+      .brand-text span {
+        font-size: 13.5px;
+      }
+      .hero-name {
+        font-size: clamp(27px, 6.8vw, 33px);
+        line-height: 1.18;
+      }
+      .hero-title {
+        font-size: clamp(32px, 8.2vw, 44px);
+        line-height: 1.08;
+      }
+      .hero-addr-line {
+        font-size: clamp(19px, 5.1vw, 28px);
+        white-space: nowrap;
+      }
+    }
+
   </style>
 </head>
 <body>
@@ -2295,7 +2324,7 @@
       </div>
       <div class="footer-bottom">
         <span>© <span id="footer-year"></span> Приватний нотаріус Андрус А. В.</span>
-        <span>Версія 3.6 · Нотаріус Андрус А. В.</span>
+        <span>Версія 4.0 · Нотаріус Андрус А. В.</span>
       </div>
     </div>
   </footer>
@@ -2347,19 +2376,6 @@
         { day: "Субота", hours: "За попереднім погодженням", closed: false },
         { day: "Неділя", hours: "За попереднім погодженням", closed: false }
       ],
-      // Святковий / інформаційний банер (залиште show: false, щоб приховати)
-      noticeBanner: {
-        show: false,
-        html: "<strong>Святковий графік.</strong> 31 грудня працюємо до 12:00. З 1 по 3 січня вихідні, працюємо з 4 січня. Попередній запис — лише за телефоном."
-      },
-      // Дати-винятки для онлайн-запису (формат YYYY-MM-DD)
-      holidayDates: ["2027-01-01", "2027-01-02", "2027-01-03"],
-      shortenedDates: {
-        "2026-12-31": { label: "до 12:00", lastHour: 11, lastMin: 30 }
-      },
-      // Необов'язково: вставте URL Formspree (наприклад "https://formspree.io/f/xxxxxx")
-      // щоб заявки з форми автоматично приходили на email без бекенду
-      formEndpoint: ""
     };
 
     const ICONS = {
@@ -2372,7 +2388,7 @@
     };
 
     /**
-     * 6 категорій, 43 послуги та 27 тематичних FAQ (повна структура аналога notary.zt.ua)
+     * 6 категорій, 43 послуги та 27 тематичних FAQ
      */
     const CATEGORIES = [
       {
@@ -2994,20 +3010,7 @@
      */
     const state = {
       searchQuery: "",
-      guideFilter: "Усі",
-      booking: {
-        catSlug: "doviryenosti",
-        serviceId: "",
-        serviceLabel: "",
-        dateIso: "",
-        dateLabel: "",
-        time: "",
-        name: "",
-        phone: "",
-        comment: "",
-        submittedBooking: null
-      },
-      noticeDismissed: false
+      guideFilter: "Усі"
     };
 
     /* Helpers */
@@ -3051,29 +3054,6 @@
       document.body.removeChild(ta);
     }
 
-    function storageGet(key, fallback) {
-      try {
-        const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : fallback;
-      } catch (e) {
-        return fallback;
-      }
-    }
-
-    function storageSet(key, value) {
-      try {
-        localStorage.setItem(key, JSON.stringify(value));
-      } catch (e) {}
-    }
-
-    function findServiceById(svcId) {
-      for (const cat of CATEGORIES) {
-        const found = cat.services.find(s => s.id === svcId);
-        if (found) return { cat, svc: found };
-      }
-      return null;
-    }
-
     function openGuideModal(guideId) {
       const guide = GUIDES.find(g => g.id === guideId);
       if (!guide) return;
@@ -3101,104 +3081,6 @@
     function closeGuideModal() {
       document.getElementById("article-modal").classList.remove("open");
       document.body.style.overflow = "";
-    }
-
-    /* Booking date/time engine */
-    const UK_DAYS_SHORT = ["Нд", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
-    const UK_MONTHS_GEN = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
-
-    function toIsoDate(d) {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${day}`;
-    }
-
-    function getAvailableDates(count = 8) {
-      const list = [];
-      const cursor = new Date();
-      cursor.setHours(0, 0, 0, 0);
-      cursor.setDate(cursor.getDate() + 1); // від завтра
-
-      let safety = 0;
-      while (list.length < count && safety < 45) {
-        safety++;
-        const iso = toIsoDate(cursor);
-        const dow = cursor.getDay();
-        const isSunday = dow === 0;
-        const isHoliday = NOTARY_CONFIG.holidayDates.includes(iso);
-
-        if (!isSunday && !isHoliday) {
-          const shortened = NOTARY_CONFIG.shortenedDates[iso];
-          const isSaturday = dow === 6;
-          list.push({
-            iso,
-            dayNum: cursor.getDate(),
-            dowShort: UK_DAYS_SHORT[dow],
-            monthGen: UK_MONTHS_GEN[cursor.getMonth()],
-            label: `${cursor.getDate()} ${UK_MONTHS_GEN[cursor.getMonth()]} (${UK_DAYS_SHORT[dow]})`,
-            note: shortened ? shortened.label : (isSaturday ? "10:00–14:00" : "09:00–18:00"),
-            isSaturday,
-            shortened: shortened || null
-          });
-        }
-        cursor.setDate(cursor.getDate() + 1);
-      }
-      return list;
-    }
-
-    function getTimeSlotsForDate(dateObj) {
-      if (!dateObj) return [];
-      const slots = [];
-      const startH = dateObj.isSaturday ? 10 : 9;
-      const endH = dateObj.shortened ? dateObj.shortened.lastHour : (dateObj.isSaturday ? 13 : 17);
-      const endM = dateObj.shortened ? dateObj.shortened.lastMin : 30;
-
-      for (let h = startH; h <= endH; h++) {
-        for (const m of [0, 30]) {
-          // Обідня перерва 13:00–13:30 у повні будні
-          if (!dateObj.isSaturday && !dateObj.shortened && h === 13) continue;
-          if (h === endH && m > endM) continue;
-          slots.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
-        }
-      }
-      return slots;
-    }
-
-    function generateIcs(booking) {
-      const [y, mo, d] = booking.dateIso.split("-").map(Number);
-      const [hh, mm] = booking.time.split(":").map(Number);
-      const start = new Date(y, mo - 1, d, hh, mm, 0);
-      const end = new Date(start.getTime() + 30 * 60 * 1000);
-      const fmt = dt => dt.getFullYear()
-        + String(dt.getMonth() + 1).padStart(2, "0")
-        + String(dt.getDate()).padStart(2, "0")
-        + "T"
-        + String(dt.getHours()).padStart(2, "0")
-        + String(dt.getMinutes()).padStart(2, "0")
-        + "00";
-      const ics = [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "PRODID:-//Notary Andrus//UA",
-        "BEGIN:VEVENT",
-        `DTSTART:${fmt(start)}`,
-        `DTEND:${fmt(end)}`,
-        `SUMMARY:Візит до нотаріуса Андруса А. В. — ${booking.serviceLabel}`,
-        `LOCATION:${NOTARY_CONFIG.fullAddress}`,
-        `DESCRIPTION:Послуга: ${booking.serviceLabel}. Тел.: ${NOTARY_CONFIG.phoneDisplay}`,
-        "END:VEVENT",
-        "END:VCALENDAR"
-      ].join("\r\n");
-
-      const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `notary-andrus-${booking.dateIso}.ics`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast("Подію збережено для календаря");
     }
 
     /* Map URL helper */
@@ -3309,13 +3191,9 @@
         <section class="hero">
           <div class="container hero-grid">
             <div>
-              <h1 class="hero-title">Приватний нотаріус у Житомирі, <em>${escapeHtml(NOTARY_CONFIG.street).replace(/кв\.\s+/g, "кв.&nbsp;")}</em></h1>
+              <h1 class="hero-title">Приватний нотаріус у Житомирі,<br /><span class="hero-addr-line"><em>вул.&nbsp;Покровська,&nbsp;5/1,&nbsp;кв.&nbsp;40</em></span></h1>
               <div class="hero-name">${escapeHtml(NOTARY_CONFIG.fullName)}</div>
               <p class="hero-desc">Договори, довіреності, спадщина, заяви, офіційне засвідчення документів і державна реєстрація. Попередній запис здійснюється лише за телефоном.</p>
-              <div class="hero-cta">
-                <a href="tel:+380688331251" class="btn btn-primary">Записатися по телефону</a>
-                <a href="#/poslugy" class="btn btn-outline">Усі послуги</a>
-              </div>
             </div>
 
             <aside class="hero-card" aria-label="Візитка нотаріуса">
@@ -3851,215 +3729,7 @@
       `;
     }
 
-    function renderBooking(preselectSvcId) {
-      const dates = getAvailableDates(8);
-
-      // Застосовуємо попередній вибір із URL (?svc=...)
-      if (preselectSvcId) {
-        const match = findServiceById(preselectSvcId);
-        if (match) {
-          state.booking.catSlug = match.cat.slug;
-          state.booking.serviceId = match.svc.id;
-          state.booking.serviceLabel = match.svc.title;
-        }
-      }
-
-      if (!state.booking.dateIso && dates.length) {
-        state.booking.dateIso = dates[0].iso;
-        state.booking.dateLabel = dates[0].label;
-      }
-
-      const selectedDateObj = dates.find(d => d.iso === state.booking.dateIso) || dates[0];
-      const slots = getTimeSlotsForDate(selectedDateObj);
-      if (!slots.includes(state.booking.time)) {
-        state.booking.time = slots[0] || "";
-      }
-
-      const currentCat = CATEGORIES.find(c => c.slug === state.booking.catSlug);
-      const isOther = state.booking.catSlug === "other";
-      const savedBookings = storageGet("notary_andrus_bookings", []);
-
-      if (state.booking.submittedBooking) {
-        const b = state.booking.submittedBooking;
-        const summaryText = [
-          `Новий запис до нотаріуса ${NOTARY_CONFIG.fullName}:`,
-          `Послуга: ${b.serviceLabel}`,
-          `Дата: ${b.dateLabel}`,
-          `Час: ${b.time}`,
-          `Клієнт: ${b.name}`,
-          `Телефон: ${b.phone}`,
-          b.comment ? `Коментар: ${b.comment}` : ""
-        ].filter(Boolean).join("\n");
-
-        const mailtoUrl = `mailto:${NOTARY_CONFIG.email}?subject=${encodeURIComponent(`Запис на ${b.dateLabel} о ${b.time} — ${b.name}`)}&body=${encodeURIComponent(summaryText)}`;
-        const waUrl = `https://wa.me/${NOTARY_CONFIG.phoneDigits}?text=${encodeURIComponent(summaryText)}`;
-        const viberUrl = `viber://chat?number=%2B${NOTARY_CONFIG.phoneDigits}`;
-
-        return `
-          <section class="section-sm">
-            <div class="container" style="max-width:780px;">
-              <div class="breadcrumbs"><a href="#/">Головна</a> <span>/</span> <span>Онлайн-запис</span></div>
-              <div class="booking-confirm-card">
-                <span class="guide-badge" style="background:var(--accent-soft); color:var(--accent);">Заявку сформовано</span>
-                <h1 class="serif" style="font-size:38px; margin-bottom:10px;">Дякуємо, ${escapeHtml(b.name)}!</h1>
-                <p style="color:var(--text-muted); margin:0 0 22px;">Ваш запис збережено на цьому пристрої. Оскільки сайт працює на статичному хостингу, натисніть кнопку нижче, щоб миттєво надіслати заявку нотаріусу:</p>
-
-                <div class="card" style="background:var(--bg); margin-bottom:22px;">
-                  <div><strong>Послуга:</strong> ${escapeHtml(b.serviceLabel)}</div>
-                  <div style="margin-top:6px;"><strong>Дата і час:</strong> ${escapeHtml(b.dateLabel)} о ${escapeHtml(b.time)}</div>
-                  <div style="margin-top:6px;"><strong>Телефон:</strong> ${escapeHtml(b.phone)}</div>
-                  <div style="margin-top:6px;"><strong>Адреса:</strong> ${escapeHtml(NOTARY_CONFIG.fullAddress)}</div>
-                </div>
-
-                <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:18px;">
-                  <a href="${mailtoUrl}" class="btn btn-primary btn-sm">Надіслати на Email</a>
-                  <a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Надіслати у WhatsApp</a>
-                  <a href="${viberUrl}" class="btn btn-outline btn-sm">Відкрити Viber</a>
-                  <button type="button" class="btn btn-outline btn-sm" id="btn-copy-booking">Скопіювати текст</button>
-                  <button type="button" class="btn btn-outline btn-sm" id="btn-download-ics">Додати в календар (.ics)</button>
-                </div>
-
-                <button type="button" class="link-arrow" id="btn-new-booking" style="background:none; border:none; cursor:pointer; padding:0;">← Створити інший запис</button>
-              </div>
-            </div>
-          </section>
-        `;
-      }
-
-      return `
-        <section class="section-sm">
-          <div class="container">
-            <div class="breadcrumbs"><a href="#/">Головна</a> <span>/</span> <span>Онлайн-запис</span></div>
-            <span class="eyebrow">Без черг</span>
-            <h1 class="section-title" style="font-size:clamp(34px, 4.4vw, 50px); margin-bottom:10px;">Онлайн-запис на прийом</h1>
-            <p class="section-subtitle" style="margin-bottom:28px;">Оберіть потрібну послугу, день і час. Графік автоматично враховує святкові та скорочені дні.</p>
-
-            <div class="booking-grid">
-              <div>
-                <!-- Step 1 -->
-                <div class="booking-step">
-                  <div class="booking-step-head">
-                    <span class="booking-step-num">1</span>
-                    <h3>Що потрібно оформити</h3>
-                  </div>
-                  <div class="chip-row" style="margin-bottom:0;">
-                    ${CATEGORIES.map(c => `<button type="button" class="chip ${state.booking.catSlug === c.slug ? "active" : ""}" data-bk-cat="${c.slug}">${escapeHtml(c.shortName)}</button>`).join("")}
-                    <button type="button" class="chip ${isOther ? "active" : ""}" data-bk-cat="other">Інше</button>
-                  </div>
-                  <div class="radio-service-list">
-                    ${isOther ? `
-                      <label class="radio-service-item ${state.booking.serviceId === "other-consult" ? "selected" : ""}">
-                        <input type="radio" name="bk-svc" value="other-consult" ${state.booking.serviceId === "other-consult" ? "checked" : ""} />
-                        <span>Консультація (ще не знаю, яка послуга потрібна)</span>
-                      </label>
-                    ` : currentCat.services.map(s => `
-                      <label class="radio-service-item ${state.booking.serviceId === s.id ? "selected" : ""}">
-                        <input type="radio" name="bk-svc" value="${s.id}" ${state.booking.serviceId === s.id ? "checked" : ""} />
-                        <span>${escapeHtml(s.title)}</span>
-                      </label>
-                    `).join("")}
-                  </div>
-                </div>
-
-                <!-- Step 2 -->
-                <div class="booking-step">
-                  <div class="booking-step-head">
-                    <span class="booking-step-num">2</span>
-                    <h3>День</h3>
-                  </div>
-                  <div class="date-grid">
-                    ${dates.map(d => `
-                      <button type="button" class="date-btn ${state.booking.dateIso === d.iso ? "active" : ""}" data-bk-date="${d.iso}" data-bk-date-label="${escapeHtml(d.label)}">
-                        <strong>${d.dayNum} ${d.dowShort}</strong>
-                        <small>${escapeHtml(d.note)}</small>
-                      </button>
-                    `).join("")}
-                  </div>
-                </div>
-
-                <!-- Step 3 -->
-                <div class="booking-step">
-                  <div class="booking-step-head">
-                    <span class="booking-step-num">3</span>
-                    <h3>Час</h3>
-                  </div>
-                  <div class="time-grid">
-                    ${slots.map(t => `
-                      <button type="button" class="time-btn ${state.booking.time === t ? "active" : ""}" data-bk-time="${t}">${t}</button>
-                    `).join("")}
-                  </div>
-                  <p style="margin:14px 0 0; font-size:13px; color:var(--text-muted);">
-                    ${selectedDateObj?.shortened ? "Увага: цього дня скорочений графік — прийом до 12:00." : (selectedDateObj?.isSaturday ? "Суботній прийом: 10:00–14:00." : "Обідня перерва: 13:00–14:00.")}
-                  </p>
-                </div>
-
-                <!-- Step 4 -->
-                <form class="booking-step" id="booking-form" novalidate>
-                  <div class="booking-step-head">
-                    <span class="booking-step-num">4</span>
-                    <h3>Ваші контакти</h3>
-                  </div>
-                  <div class="hp-field" aria-hidden="true">
-                    <label>Не заповнюйте<input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
-                  </div>
-                  <div class="grid-2" style="gap:14px;">
-                    <div class="form-field">
-                      <label for="bk-name">Ім’я та прізвище</label>
-                      <input type="text" id="bk-name" class="form-control" value="${escapeHtml(state.booking.name)}" placeholder="Олена Ковальчук" required />
-                    </div>
-                    <div class="form-field">
-                      <label for="bk-phone">Телефон</label>
-                      <input type="tel" id="bk-phone" class="form-control" value="${escapeHtml(state.booking.phone)}" placeholder="+380 67 123 45 67" required />
-                    </div>
-                  </div>
-                  <div class="form-field" style="margin-bottom:0;">
-                    <label for="bk-comment">Коментар (необов’язково)</label>
-                    <input type="text" id="bk-comment" class="form-control" value="${escapeHtml(state.booking.comment)}" placeholder="Наприклад: будемо вдвох, або є питання щодо оцінки" />
-                  </div>
-                  <div id="bk-error" style="margin-top:12px;"></div>
-                </form>
-
-                ${savedBookings.length ? `
-                  <div style="margin-top:26px;">
-                    <h4 style="margin-bottom:10px; font-size:15px; color:var(--text-muted);">Останні записи на цьому пристрої</h4>
-                    <div style="display:flex; flex-direction:column; gap:8px;">
-                      ${savedBookings.slice(0, 3).map(sb => `
-                        <div class="saved-booking-item">
-                          <div><strong>${escapeHtml(sb.serviceLabel)}</strong><div style="color:var(--text-muted); font-size:12.5px;">${escapeHtml(sb.dateLabel)} о ${escapeHtml(sb.time)}</div></div>
-                          <span class="type-badge">${escapeHtml(sb.name)}</span>
-                        </div>
-                      `).join("")}
-                    </div>
-                  </div>
-                ` : ""}
-              </div>
-
-              <aside class="booking-summary" aria-label="Резюме запису">
-                <h3>Ваш запис</h3>
-                <div class="summary-row">
-                  <small>Послуга</small>
-                  <strong id="sum-service">${escapeHtml(state.booking.serviceLabel || "Оберіть послугу")}</strong>
-                </div>
-                <div class="summary-row">
-                  <small>День</small>
-                  <strong id="sum-date">${escapeHtml(state.booking.dateLabel || "—")}</strong>
-                </div>
-                <div class="summary-row">
-                  <small>Час</small>
-                  <strong id="sum-time">${escapeHtml(state.booking.time || "—")}</strong>
-                </div>
-                <div class="summary-row">
-                  <small>Адреса</small>
-                  <strong>${escapeHtml(NOTARY_CONFIG.street)}</strong>
-                </div>
-                <button type="button" class="btn btn-light btn-block" id="btn-confirm-booking" style="margin-top:20px;">Підтвердити запис</button>
-                <p class="summary-note">Натискаючи кнопку, ви погоджуєтеся з <a href="#/pryvatnist" style="text-decoration:underline; color:#fff;">політикою конфіденційності</a>.</p>
-              </aside>
-            </div>
-          </div>
-        </section>
-      `;
-    }
+    
 
     function renderPrivacy() {
       return `
@@ -4132,7 +3802,7 @@
       else if (path === "/korysne") key = "korysne";
       else if (path === "/pytannia") key = "pytannia";
       else if (path === "/kontakty") key = "kontakty";
-      else if (path === "/zapys") key = "zapys";
+      
       else if (path === "/en") key = "en";
 
       document.querySelectorAll("[data-nav]").forEach(a => {
@@ -4185,132 +3855,6 @@
       // Question forms
       bindQuestionForm("faq-question-form");
       bindQuestionForm("contact-question-form");
-
-      // Booking interactions
-      if (path === "/zapys") {
-        // Category chips
-        document.querySelectorAll("[data-bk-cat]").forEach(btn => {
-          btn.addEventListener("click", () => {
-            state.booking.catSlug = btn.getAttribute("data-bk-cat");
-            if (state.booking.catSlug === "other") {
-              state.booking.serviceId = "other-consult";
-              state.booking.serviceLabel = "Консультація (ще не знаю, яка послуга потрібна)";
-            } else {
-              const cat = CATEGORIES.find(c => c.slug === state.booking.catSlug);
-              if (cat && !cat.services.some(s => s.id === state.booking.serviceId)) {
-                state.booking.serviceId = cat.services[0].id;
-                state.booking.serviceLabel = cat.services[0].title;
-              }
-            }
-            renderRoute(false);
-          });
-        });
-
-        // Service radio buttons
-        document.querySelectorAll('input[name="bk-svc"]').forEach(radio => {
-          radio.addEventListener("change", () => {
-            const val = radio.value;
-            state.booking.serviceId = val;
-            if (val === "other-consult") {
-              state.booking.serviceLabel = "Консультація (ще не знаю, яка послуга потрібна)";
-            } else {
-              const match = findServiceById(val);
-              if (match) state.booking.serviceLabel = match.svc.title;
-            }
-            document.querySelectorAll(".radio-service-item").forEach(l => l.classList.remove("selected"));
-            radio.closest(".radio-service-item")?.classList.add("selected");
-            const sum = document.getElementById("sum-service");
-            if (sum) sum.textContent = state.booking.serviceLabel;
-          });
-        });
-
-        // Dates
-        document.querySelectorAll("[data-bk-date]").forEach(btn => {
-          btn.addEventListener("click", () => {
-            state.booking.dateIso = btn.getAttribute("data-bk-date");
-            state.booking.dateLabel = btn.getAttribute("data-bk-date-label");
-            renderRoute(false);
-          });
-        });
-
-        // Times
-        document.querySelectorAll("[data-bk-time]").forEach(btn => {
-          btn.addEventListener("click", () => {
-            state.booking.time = btn.getAttribute("data-bk-time");
-            document.querySelectorAll("[data-bk-time]").forEach(b => b.classList.remove("active"));
-            btn.classList.add("active");
-            const sum = document.getElementById("sum-time");
-            if (sum) sum.textContent = state.booking.time;
-          });
-        });
-
-        // Sync inputs
-        document.getElementById("bk-name")?.addEventListener("input", e => state.booking.name = e.target.value);
-        document.getElementById("bk-phone")?.addEventListener("input", e => state.booking.phone = e.target.value);
-        document.getElementById("bk-comment")?.addEventListener("input", e => state.booking.comment = e.target.value);
-
-        // Confirm button
-        document.getElementById("btn-confirm-booking")?.addEventListener("click", async () => {
-          const errEl = document.getElementById("bk-error");
-          const hp = document.querySelector('#booking-form input[name="website"]')?.value;
-          if (hp) return;
-
-          const name = state.booking.name.trim();
-          const phone = state.booking.phone.trim();
-          if (!state.booking.serviceLabel) {
-            errEl.innerHTML = `<div class="important-box"><strong>Оберіть послугу.</strong> Натисніть на конкретну дію у кроці 1.</div>`;
-            return;
-          }
-          if (!name || !phone) {
-            errEl.innerHTML = `<div class="important-box"><strong>Заповніть контакти.</strong> Вкажіть ім’я, прізвище та номер телефону.</div>`;
-            return;
-          }
-
-          const record = {
-            serviceLabel: state.booking.serviceLabel,
-            dateIso: state.booking.dateIso,
-            dateLabel: state.booking.dateLabel,
-            time: state.booking.time,
-            name,
-            phone,
-            comment: state.booking.comment.trim(),
-            createdAt: new Date().toISOString()
-          };
-
-          const history = storageGet("notary_andrus_bookings", []);
-          history.unshift(record);
-          storageSet("notary_andrus_bookings", history.slice(0, 10));
-
-          if (NOTARY_CONFIG.formEndpoint) {
-            try {
-              await fetch(NOTARY_CONFIG.formEndpoint, {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "Accept": "application/json" },
-                body: JSON.stringify(record)
-              });
-            } catch (e) {}
-          }
-
-          state.booking.submittedBooking = record;
-          renderRoute(true);
-        });
-
-        // Confirmation screen actions
-        document.getElementById("btn-copy-booking")?.addEventListener("click", () => {
-          const b = state.booking.submittedBooking;
-          if (!b) return;
-          copyText(`Запис до нотаріуса ${NOTARY_CONFIG.fullName}\nПослуга: ${b.serviceLabel}\nДата: ${b.dateLabel} о ${b.time}\nКлієнт: ${b.name}\nТел.: ${b.phone}`, "Дані запису скопійовано");
-        });
-
-        document.getElementById("btn-download-ics")?.addEventListener("click", () => {
-          if (state.booking.submittedBooking) generateIcs(state.booking.submittedBooking);
-        });
-
-        document.getElementById("btn-new-booking")?.addEventListener("click", () => {
-          state.booking.submittedBooking = null;
-          renderRoute(true);
-        });
-      }
     }
 
     function renderRoute(scrollToTop = true) {
@@ -4330,7 +3874,7 @@
       else if (path === "/korysne") html = renderGuides();
       else if (path === "/pytannia") html = renderFaq();
       else if (path === "/kontakty") html = renderContacts();
-      else if (path === "/zapys") html = renderContacts();
+      
       else if (path === "/pryvatnist") html = renderPrivacy();
       else if (path === "/en") html = renderEnglish();
       else html = renderHome();
